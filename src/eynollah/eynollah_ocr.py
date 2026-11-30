@@ -132,6 +132,7 @@ class Eynollah_ocr(Eynollah):
 
                 img_crop = img[y: y + h, x: x + w]
                 if not self.do_not_mask_with_textline_contour:
+                    img_crop = img_crop.copy()
                     mask_poly = np.zeros(img_crop.shape[:2], dtype=np.uint8)
                     mask_poly = cv2.fillPoly(mask_poly, pts=[cont - [x, y]], color=1)
                     img_crop[mask_poly == 0] = 255 # FIXME: or median color?
@@ -251,6 +252,8 @@ class Eynollah_ocr(Eynollah):
                     better_des_slope = 0
 
                 if not self.do_not_mask_with_textline_contour:
+                    img_crop_rgb = img_crop_rgb.copy()
+                    img_crop_bin = img_crop_bin.copy()
                     img_crop_rgb[mask_poly == 0] = 255 # FIXME: or median color?
                     img_crop_bin[mask_poly == 0] = 255
 
