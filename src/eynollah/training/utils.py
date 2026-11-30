@@ -9,10 +9,11 @@ import numpy as np
 import seaborn as sns
 from scipy.ndimage.interpolation import map_coordinates
 from scipy.ndimage.filters import gaussian_filter
-import imutils
 import tensorflow as tf
 
 from PIL import Image, ImageFile, ImageEnhance
+
+from ..utils.rotate import rotate_image, rotate_image_90
 
 ImageFile.LOAD_TRUNCATED_IMAGES = True
 
@@ -424,15 +425,6 @@ def elastic_transform(image, alpha, sigma, seedj, random_state=None):
     return distorted_image.reshape(image.shape)
 
 
-# TODO: Use one of the utils/rotate.py functions for this
-def rotation_90(img):
-    img_rot = np.zeros((img.shape[1], img.shape[0], img.shape[2]))
-    img_rot[:, :, 0] = img[:, :, 0].T
-    img_rot[:, :, 1] = img[:, :, 1].T
-    img_rot[:, :, 2] = img[:, :, 2].T
-    return img_rot
-
-
 # TODO: document where this is from
 # TODO: Use one of the utils/rotate.py functions for this
 def rotatedRectWithMaxArea(w, h, angle):
@@ -493,14 +485,14 @@ def rotate_max_area_single_image(image, rotated, angle):
 
 # TODO: Use one of the utils/rotate.py functions for this
 def rotation_not_90_func(img, label, theta):
-    rotated = imutils.rotate(img, theta)
-    rotated_label = imutils.rotate(label, theta)
+    rotated = rotate_image(img, theta)
+    rotated_label = rotate_image(label, theta)
     return rotate_max_area(img, rotated, rotated_label, theta)
 
 
 # TODO: Use one of the utils/rotate.py functions for this
 def rotation_not_90_func_single_image(img, theta):
-    rotated = imutils.rotate(img, theta)
+    rotated = rotate_image(img, theta)
     return rotate_max_area_single_image(img, rotated, theta)
 
 
@@ -919,8 +911,8 @@ def preprocess_img(img,
                                input_width)
         if augmentation:
             if rotation:
-                yield from get_patches(rotation_90(img),
-                                       rotation_90(lab),
+                yield from get_patches(rotate_image_90(img),
+                                       rotate_image_90(lab),
                                        input_height,
                                        input_width)
             if rotation_not_90:
