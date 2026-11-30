@@ -37,7 +37,8 @@ def crop_page_from_prediction(image, prediction):
 
 def crop_pages(images, page_model):
     """Predict and crop a bounded batch of pages."""
-    batch = np.stack([prepare_page_input(image, page_model.input_shape) for image in images])
+    input_shape = page_model.input_shape
+    batch = np.stack([prepare_page_input(image, input_shape) for image in images])
     predictions = page_model.predict(batch, verbose=0)
     return [crop_page_from_prediction(image, prediction)
             for image, prediction in zip(images, predictions)]
