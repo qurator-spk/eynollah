@@ -56,10 +56,11 @@ def prepare_classifier_input(page_image, page_coord, grayscale_image=None, binar
     if not binary:
         image = np.repeat(grayscale_image[:, :, np.newaxis], 3, axis=2)
     image = image / 255.0
-    return cv2.resize(image, (448, 448), interpolation=cv2.INTER_NEAREST).astype(np.float16)
+    return cv2.resize(image, model_shape[1:3], interpolation=cv2.INTER_NEAREST).astype(np.float16)
 
 
 def classify_pages(cropped_pages, classifier_model):
     """Return one six-class score vector for each crop."""
-    batch = np.stack([prepare_classifier_input(page, coord) for page, coord in cropped_pages])
+    input_shape = classifier_model.input_shape
+    batch = np.stack([prepare_classifier_input(page, coord, input_shape) for page, coord in cropped_pages])
     return classifier_model.predict(batch, verbose=0)
