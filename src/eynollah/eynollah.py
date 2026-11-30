@@ -1846,8 +1846,6 @@ class Eynollah:
         total_area = sum(region.area for region in chain(textregions, marginals))
         rotated_area = sum(region.area * abs(region.skew) / 90.
                            for region in chain(textregions, marginals))
-        confident_area = sum(region.area * region.conf
-                             for region in chain(textregions, marginals))
         line_total_area = sum(line.area
                               for line in chain.from_iterable(
                                       region.lines
@@ -1857,18 +1855,17 @@ class Eynollah:
                                           region.lines
                                           for region in chain(textregions, marginals)))
         reflection_rate = rotated_area / total_area
-        confidence_rate = confident_area / total_area
-        line_confidence_rate = line_confident_area / line_total_area
-        confidence_rate = np.sqrt(confidence_rate * line_confidence_rate)
+        confidence_rate = line_confident_area / line_total_area
         self.logger.debug("text 90° likelihood is %d%%", reflection_rate * 100)
         self.logger.debug("text confidence is %d%%", confidence_rate * 100)
-        if rot90 and confidence_rate < rot90_min_confidence:
-            # recursive call did not meet expected confidence boost,
-            # so continue with the original call
-            self.logger.warning("No confidence boost (%d%%) for ±90° rotation, continuing '%s'",
-                                confidence_rate * 100, image['name'])
-            return False
-        if total_area and reflection_rate > 0.25:
+        if rot90:
+            if confidence_rate < rot90_min_confidence:
+                # recursive call did not meet expected confidence boost,
+                # so continue with the original call
+                self.logger.warning("No confidence boost (%d%%) for ±90° rotation, continuing '%s'",
+                                    confidence_rate * 100, image['name'])
+                return False
+        elif total_area and reflection_rate > 0.25:
             # area-weighted rate of >45° regions is more than 25%
             # (we cannot use 50% here, because the textline model
             #  is itself not 100% reliable at detecting vertical lines)

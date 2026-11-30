@@ -122,6 +122,8 @@ class EynollahXmlWriter:
         self.logger.debug('enter build_pagexml')
         if self.rot90:
             self.logger.info('images and coordinates were rotated by 90° during processing')
+        def to180range(angle):
+            return 180 - (180 - angle) % 360
 
         # create the file structure
         pcgts = self.pcgts if self.pcgts else create_page_xml(
@@ -146,7 +148,7 @@ class EynollahXmlWriter:
             #  recognition fully; finally, regardless, removing this tag)
             custom += 'maybe_upside_down: true; '
         pcgts.Page.set_custom('layout {%s} ' % custom)
-        pcgts.Page.set_orientation(-page.skew - 90 * self.rot90)
+        pcgts.Page.set_orientation(to180range(-page.skew - 90 * self.rot90))
         pcgts.Page.set_Border(BorderType(Coords=CoordsType(
             points=self.calculate_points(page.contour))))
         x, y, _, _ = cv2.boundingRect(page.contour)
@@ -160,7 +162,7 @@ class EynollahXmlWriter:
                 id=counter.next_region_id, type_='paragraph',
                 Coords=CoordsType(points=self.calculate_points(region.contour, offset, 6),
                                   conf=region.conf),
-                orientation=-region.skew - 90 * self.rot90
+                orientation=to180range(-region.skew - 90 * self.rot90)
             )
             if abs(region.skew) > 45:
                 # 45°: region had mostly vertical textlines,
@@ -175,13 +177,12 @@ class EynollahXmlWriter:
             self.serialize_lines_in_region(textregion, offset, counter, region.lines)
             pcgts.Page.add_TextRegion(textregion)
 
-        self.logger.debug('len(textregions_h) %s', len(textregions_h))
         for region in textregions_h:
             textregion = TextRegionType(
                 id=counter.next_region_id, type_='heading',
                 Coords=CoordsType(points=self.calculate_points(region.contour, offset, 6),
                                   conf=region.conf),
-                orientation=-region.skew - 90 * self.rot90
+                orientation=to180range(-region.skew - 90 * self.rot90)
             )
             if abs(region.skew) > 45:
                 textregion.set_custom('layout {maybe_upside_down: true; }')
@@ -193,7 +194,7 @@ class EynollahXmlWriter:
                 id=counter.next_region_id, type_='drop-capital',
                 Coords=CoordsType(points=self.calculate_points(region.contour, offset, 6),
                                   conf=region.conf),
-                orientation=-region.skew - 90 * self.rot90
+                orientation=to180range(-region.skew - 90 * self.rot90)
             )
             self.serialize_lines_in_region(textregion, offset, counter, [region])
             pcgts.Page.add_TextRegion(textregion)
@@ -203,7 +204,7 @@ class EynollahXmlWriter:
                 id=counter.next_region_id, type_='marginalia',
                 Coords=CoordsType(points=self.calculate_points(region.contour, offset, 6),
                                   conf=region.conf),
-                orientation=-region.skew - 90 * self.rot90
+                orientation=to180range(-region.skew - 90 * self.rot90)
             )
             custom = "sub_type:margi_left; "
             if abs(region.skew) > 45:
@@ -217,7 +218,7 @@ class EynollahXmlWriter:
                 id=counter.next_region_id, type_='marginalia',
                 Coords=CoordsType(points=self.calculate_points(region.contour, offset, 6),
                                   conf=region.conf),
-                orientation=-region.skew - 90 * self.rot90
+                orientation=to180range(-region.skew - 90 * self.rot90)
             )
             custom = "sub_type:margi_right; "
             if abs(region.skew) > 45:
