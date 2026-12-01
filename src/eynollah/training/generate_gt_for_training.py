@@ -30,7 +30,6 @@ def main():
     """
     extract GT data suitable for model training for various tasks
     """
-    pass
 
 @main.command()
 @click.option(

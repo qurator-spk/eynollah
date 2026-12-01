@@ -1,3 +1,4 @@
+from __future__ import annotations
 import os
 import sys
 import io
@@ -233,16 +234,14 @@ def get_dirs_or_files(input_data):
     image_input, labels_input = os.path.join(input_data, 'images/'), os.path.join(input_data, 'labels/')
     if os.path.isdir(input_data):
         # Check if training dir exists
-        assert os.path.isdir(image_input), "{} is not a directory".format(image_input)
-        assert os.path.isdir(labels_input), "{} is not a directory".format(labels_input)
+        assert os.path.isdir(image_input), f"{image_input} is not a directory"
+        assert os.path.isdir(labels_input), f"{labels_input} is not a directory"
     return image_input, labels_input
 
 def download_file(url, path):
-    with open(path, 'wb') as f:
-        with requests.get(url, stream=True) as r:
-            r.raise_for_status()
-            for data in r.iter_content(chunk_size=4096):
-                f.write(data)
+    with open(path, 'wb') as f, requests.get(url, stream=True) as r:
+        r.raise_for_status()
+        f.writelines(r.iter_content(chunk_size=4096))
 
 ex = Experiment(save_git_info=False)
 
@@ -403,7 +402,7 @@ def run(_config,
         f1_threshold_classification=None,
         classification_classes_name=None,
         ## if task=cnn-rnn-ocr
-        characters_txt_file: Optional[str]=None,
+        characters_txt_file: str | None = None,
         color_padding_rotation=False,
         theta_padd=None,
         bin_deg=False,
@@ -532,16 +531,15 @@ def run(_config,
 
             # writing patches into a sub-folder in order to be flowed from directory.
             def gen(dir_img, dir_lab, dir_flow_imgs, dir_flow_labs, augmentation=True):
-                indexer = 0
-                for img, lab in tqdm(preprocess_imgs(_config,
-                                                     dir_img,
-                                                     dir_lab,
-                                                     augmentation=augmentation),
-                                     desc="data_is_provided"):
+                for indexer, (img, lab) in enumerate(tqdm(
+                        preprocess_imgs(_config,
+                                        dir_img,
+                                        dir_lab,
+                                        augmentation=augmentation),
+                        desc="data_is_provided")):
                     fname = 'img_%d.png' % indexer
                     cv2.imwrite(os.path.join(dir_flow_imgs, fname), img)
                     cv2.imwrite(os.path.join(dir_flow_labs, fname), lab)
-                    indexer += 1
             gen(*get_dirs_or_files(dir_train),
                 dir_flow_train_imgs,
                 dir_flow_train_labels)
@@ -817,7 +815,7 @@ def run(_config,
                                             f1_threshold_classification)
         if len(usable_checkpoints) >= 1:
             _log.info("averaging over usable checkpoints: %s", str(usable_checkpoints))
-            usable_checkpoints = [os.path.join(dir_output, 'model_{epoch:02d}'.format(epoch=epoch + 1))
+            usable_checkpoints = [os.path.join(dir_output, f'model_{epoch + 1:02d}')
                                   for epoch in usable_checkpoints]
             ens_path = os.path.join(dir_output, 'model_ens_avg')
             run_ensembling(usable_checkpoints, ens_path, framework='tensorflow')

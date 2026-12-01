@@ -70,7 +70,6 @@ source = ["eynollah"]
 line-length = 120
 src = ["src/eynollah"]
 include = ["pyproject.toml", "src/eynollah/**/*.py"]
-extend-exclude = ["src/eynollah/training/*.py"]
 
 [tool.ruff.lint]
 ignore = [

@@ -20,13 +20,14 @@ def run_character_list_update(dir_labels, out, current_character_list):
 
 
     for ind in ls_labels:
-        label  = open(os.path.join(dir_labels,ind),'r').read().split('\n')[0]
+        with open(os.path.join(dir_labels,ind),'r') as f:
+            label = f.read().split('\n')[0]
             
         for char in label:
             characters.add(char)
                 
                 
-    characters = sorted(list(set(characters)))
+    characters = sorted(set(characters))
 
     with open(out, 'w') as f_name:
         json.dump(characters, f_name)

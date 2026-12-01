@@ -90,8 +90,7 @@ def return_image_with_strapped_white_noises(img):
     p = 0.3
     num_windows = np.random.binomial(n, p, 1)[0]
     
-    if num_windows<1:
-        num_windows = 1
+    num_windows = max(num_windows, 1)
         
     loc_of_windows = np.random.uniform(0,img_width,num_windows).astype(np.int64)
     width_windows = np.random.uniform(10,50,num_windows).astype(np.int64)

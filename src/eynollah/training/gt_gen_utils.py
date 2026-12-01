@@ -277,7 +277,7 @@ def get_textline_contours_for_visualization(xml_file):
     co_use_case = []
 
     for tag in region_tags:
-        if tag.endswith(tag_endings[0]) or tag.endswith(tag_endings[1]):
+        if tag.endswith((tag_endings[0], tag_endings[1])):
             for nn in root1.iter(tag):
                 c_t_in = []
                 sumi = 0
@@ -320,7 +320,7 @@ def get_textline_contours_and_ocr_text(xml_file):
     ocr_textlines = []
 
     for tag in region_tags:
-        if tag.endswith(tag_endings[0]) or tag.endswith(tag_endings[1]):
+        if tag.endswith((tag_endings[0], tag_endings[1])):
             for nn in root1.iter(tag):
                 c_t_in = []
                 ocr_text_in = ['']
@@ -400,7 +400,7 @@ def get_layout_contours_for_visualization(xml_file):
     types_graphic = []
     
     for tag in region_tags:
-        if tag.endswith('}TextRegion') or tag.endswith('}Textregion'):
+        if tag.endswith(('}TextRegion', '}Textregion')):
             for nn in root1.iter(tag):
                 c_t_in = {'drop-capital':[], "footnote":[], "footnote-continued":[], "heading":[], "signature-mark":[], "header":[], "catch-word":[], "page-number":[], "marginalia":[], "paragraph":[]}
                 sumi=0
@@ -473,7 +473,7 @@ def get_layout_contours_for_visualization(xml_file):
                         co_text[element_text].append(np.array(c_t_in[element_text]))
                             
                             
-        if tag.endswith('}GraphicRegion') or tag.endswith('}graphicregion'):
+        if tag.endswith(('}GraphicRegion', '}graphicregion')):
             #print('sth')
             for nn in root1.iter(tag):
                 c_t_in_graphic = {"handwritten-annotation":[], "decoration":[], "stamp":[], "signature":[]}
@@ -537,7 +537,7 @@ def get_layout_contours_for_visualization(xml_file):
                         co_graphic[element_graphic].append(np.array(c_t_in_graphic[element_graphic]))
                             
     
-        if tag.endswith('}ImageRegion') or tag.endswith('}imageregion'):
+        if tag.endswith(('}ImageRegion', '}imageregion')):
             for nn in root1.iter(tag):
                 c_t_in=[]
                 sumi=0
@@ -561,7 +561,7 @@ def get_layout_contours_for_visualization(xml_file):
                 co_img.append(np.array(c_t_in))
     
         
-        if tag.endswith('}SeparatorRegion') or tag.endswith('}separatorregion'):
+        if tag.endswith(('}SeparatorRegion', '}separatorregion')):
             for nn in root1.iter(tag):
                 c_t_in=[]
                 sumi=0
@@ -586,7 +586,7 @@ def get_layout_contours_for_visualization(xml_file):
                 co_sep.append(np.array(c_t_in))
 
 
-        if tag.endswith('}TableRegion') or tag.endswith('}tableregion'):
+        if tag.endswith(('}TableRegion', '}tableregion')):
             #print('sth')
             for nn in root1.iter(tag):
                 c_t_in=[]
@@ -611,7 +611,7 @@ def get_layout_contours_for_visualization(xml_file):
                         break
                 co_table.append(np.array(c_t_in))
                 
-        if tag.endswith('}MapRegion') or tag.endswith('}mapregion'):
+        if tag.endswith(('}MapRegion', '}mapregion')):
             #print('sth')
             for nn in root1.iter(tag):
                 c_t_in=[]
@@ -636,7 +636,7 @@ def get_layout_contours_for_visualization(xml_file):
                         break
                 co_map.append(np.array(c_t_in))
                 
-        if tag.endswith('}MusicRegion') or tag.endswith('}musicregion'):
+        if tag.endswith(('}MusicRegion', '}musicregion')):
             #print('sth')
             for nn in root1.iter(tag):
                 c_t_in=[]
@@ -662,7 +662,7 @@ def get_layout_contours_for_visualization(xml_file):
                 co_music.append(np.array(c_t_in))
     
 
-        if tag.endswith('}NoiseRegion') or tag.endswith('}noiseregion'):
+        if tag.endswith(('}NoiseRegion', '}noiseregion')):
             #print('sth')
             for nn in root1.iter(tag):
                 c_t_in=[]
@@ -732,7 +732,7 @@ def get_images_of_ground_truth(
             num_col = None
             for child in metadata_element:
                 tag2 = child.tag
-                if tag2.endswith('}Comments') or tag2.endswith('}comments'):
+                if tag2.endswith(('}Comments', '}comments')):
                     text_comments = child.text
                     num_col = int(text_comments.split('num_col')[1])
                 
@@ -793,7 +793,7 @@ def get_images_of_ground_truth(
                 elif config_params['use_case']=='printspace':
                     tag_endings = ['}PrintSpace','}printspace']
                     
-                if tag.endswith(tag_endings[0]) or tag.endswith(tag_endings[1]):
+                if tag.endswith((tag_endings[0], tag_endings[1])):
                     for nn in root1.iter(tag):
                         c_t_in = []
                         sumi = 0
@@ -917,7 +917,7 @@ def get_images_of_ground_truth(
             
             for tag in region_tags:
                 if 'textregions' in keys:
-                    if tag.endswith('}TextRegion') or tag.endswith('}Textregion'):
+                    if tag.endswith(('}TextRegion', '}Textregion')):
                         for nn in root1.iter(tag):
                             c_t_in = {'drop-capital':[], "footnote":[], "footnote-continued":[], "heading":[], "signature-mark":[], "header":[], "catch-word":[], "page-number":[], "marginalia":[], "paragraph":[]}
                             sumi=0
@@ -982,7 +982,7 @@ def get_images_of_ground_truth(
                                     co_text[element_text].append(np.array(c_t_in[element_text]))
                                     
                 if 'graphicregions' in keys:
-                    if tag.endswith('}GraphicRegion') or tag.endswith('}graphicregion'):
+                    if tag.endswith(('}GraphicRegion', '}graphicregion')):
                         #print('sth')
                         for nn in root1.iter(tag):
                             c_t_in_graphic = {"handwritten-annotation":[], "decoration":[], "stamp":[], "signature":[]}
@@ -1052,7 +1052,7 @@ def get_images_of_ground_truth(
                                     
             
                 if 'imageregion' in keys:
-                    if tag.endswith('}ImageRegion') or tag.endswith('}imageregion'):
+                    if tag.endswith(('}ImageRegion', '}imageregion')):
                         for nn in root1.iter(tag):
                             c_t_in=[]
                             sumi=0
@@ -1077,7 +1077,7 @@ def get_images_of_ground_truth(
             
                 
                 if 'separatorregion' in keys:
-                    if tag.endswith('}SeparatorRegion') or tag.endswith('}separatorregion'):
+                    if tag.endswith(('}SeparatorRegion', '}separatorregion')):
                         for nn in root1.iter(tag):
                             c_t_in=[]
                             sumi=0
@@ -1104,7 +1104,7 @@ def get_images_of_ground_truth(
             
             
                 if 'tableregion' in keys:
-                    if tag.endswith('}TableRegion') or tag.endswith('}tableregion'):
+                    if tag.endswith(('}TableRegion', '}tableregion')):
                         #print('sth')
                         for nn in root1.iter(tag):
                             c_t_in=[]
@@ -1130,7 +1130,7 @@ def get_images_of_ground_truth(
                             co_table.append(np.array(c_t_in))
                             
                 if 'mapregion' in keys:
-                    if tag.endswith('}MapRegion') or tag.endswith('}mapregion'):
+                    if tag.endswith(('}MapRegion', '}mapregion')):
                         #print('sth')
                         for nn in root1.iter(tag):
                             c_t_in=[]
@@ -1156,7 +1156,7 @@ def get_images_of_ground_truth(
                             co_map.append(np.array(c_t_in))
                             
                 if 'musicregion' in keys:
-                    if tag.endswith('}MusicRegion') or tag.endswith('}musicregion'):
+                    if tag.endswith(('}MusicRegion', '}musicregion')):
                         #print('sth')
                         for nn in root1.iter(tag):
                             c_t_in=[]
@@ -1182,7 +1182,7 @@ def get_images_of_ground_truth(
                             co_music.append(np.array(c_t_in))
             
                 if 'noiseregion' in keys:
-                    if tag.endswith('}NoiseRegion') or tag.endswith('}noiseregion'):
+                    if tag.endswith(('}NoiseRegion', '}noiseregion')):
                         #print('sth')
                         for nn in root1.iter(tag):
                             c_t_in=[]
@@ -1527,11 +1527,11 @@ def read_xml(xml_file):
     id_marginalia = []
 
     for tag in region_tags:
-        if tag.endswith('}TextRegion') or tag.endswith('}Textregion'):
+        if tag.endswith(('}TextRegion', '}Textregion')):
             for nn in root1.iter(tag):
                 for child2 in nn:
                     tag2 = child2.tag
-                    if tag2.endswith('}TextEquiv') or tag2.endswith('}TextEquiv'):
+                    if tag2.endswith(('}TextEquiv', '}TextEquiv')):
                         for childtext2 in child2:
                             if childtext2.tag.endswith('}Unicode') or childtext2.tag.endswith('}Unicode'):
                                 if "type" in nn.attrib and nn.attrib['type']=='drop-capital':
@@ -1682,7 +1682,7 @@ def read_xml(xml_file):
                     id_marginalia.append(nn.attrib['id'])
 
 
-        elif tag.endswith('}GraphicRegion') or tag.endswith('}graphicregion'):
+        elif tag.endswith(('}GraphicRegion', '}graphicregion')):
             for nn in root1.iter(tag):
                 c_t_in=[]
                 c_t_in_text_annotation=[]
@@ -1732,7 +1732,7 @@ def read_xml(xml_file):
 
 
 
-        elif tag.endswith('}ImageRegion') or tag.endswith('}imageregion'):
+        elif tag.endswith(('}ImageRegion', '}imageregion')):
             for nn in root1.iter(tag):
                 c_t_in=[]
                 sumi=0
@@ -1757,7 +1757,7 @@ def read_xml(xml_file):
                 co_img_text.append(' ')
 
 
-        elif tag.endswith('}SeparatorRegion') or tag.endswith('}separatorregion'):
+        elif tag.endswith(('}SeparatorRegion', '}separatorregion')):
             for nn in root1.iter(tag):
                 c_t_in=[]
                 sumi=0
@@ -1782,7 +1782,7 @@ def read_xml(xml_file):
 
 
 
-        elif tag.endswith('}TableRegion') or tag.endswith('}tableregion'):
+        elif tag.endswith(('}TableRegion', '}tableregion')):
             for nn in root1.iter(tag):
                 c_t_in=[]
                 sumi=0
@@ -1807,7 +1807,7 @@ def read_xml(xml_file):
                 co_table.append(np.array(c_t_in))
                 co_table_text.append(' ')
 
-        elif tag.endswith('}NoiseRegion') or tag.endswith('}noiseregion'):
+        elif tag.endswith(('}NoiseRegion', '}noiseregion')):
             for nn in root1.iter(tag):
                 c_t_in=[]
                 sumi=0

@@ -4,7 +4,6 @@ Tool to load model and predict for given image.
 
 import sys
 import os
-from typing import Tuple
 import warnings
 import json
 
@@ -105,17 +104,17 @@ class SBBPredict:
             FN = np.sum( (Yi == c)&(y_predi != c)) 
             IoU = TP/float(TP + FP + FN)
             if self.n_classes>2:
-                print("class {:02.0f}: #TP={:6.0f}, #FP={:6.0f}, #FN={:5.0f}, IoU={:4.3f}".format(c,TP,FP,FN,IoU))
+                print(f"class {c:02.0f}: #TP={TP:6.0f}, #FP={FP:6.0f}, #FN={FN:5.0f}, IoU={IoU:4.3f}")
             IoUs.append(IoU)
         if self.n_classes>2:
             mIoU = np.mean(IoUs)
             print("_________________")
-            print("Mean IoU: {:4.3f}".format(mIoU))
+            print(f"Mean IoU: {mIoU:4.3f}")
             return mIoU
         elif self.n_classes==2:
             mIoU = IoUs[1]
             print("_________________")
-            print("IoU: {:4.3f}".format(mIoU))
+            print(f"IoU: {mIoU:4.3f}")
             return mIoU
             
     def start_new_session_and_model(self):
@@ -163,7 +162,7 @@ class SBBPredict:
             self.img_width = last.output_shape[2]
             self.n_classes = last.output_shape[3]
         
-    def visualize_model_output(self, prediction, img, task) -> Tuple[NDArray, NDArray]:
+    def visualize_model_output(self, prediction, img, task) -> tuple[NDArray, NDArray]:
         if task == "binarization":
             prediction = prediction * -1
             prediction = prediction + 1
@@ -222,7 +221,7 @@ class SBBPredict:
             label_p_pred = self.model.predict(img_in, verbose='0')
             index_class = np.argmax(label_p_pred[0])
             
-            print("Predicted Class: {}".format(classes_names[str(int(index_class))]))
+            print("Predicted Class: {classes_names[str(int(index_class))]}")
 
         elif self.task == "cnn-rnn-ocr":
             img=cv2.imread(image_dir)
@@ -437,7 +436,7 @@ class SBBPredict:
             
             for index, id_text in enumerate(id_all_text):
                 new_element_2 = ET.SubElement(ro_subelement2, 'RegionRefIndexed')
-                new_element_2.set('regionRef', id_all_text[index])
+                new_element_2.set('regionRef', id_text)
                 new_element_2.set('index', str(index))
             
             if (link+'PrintSpace' in alltags) or  (link+'Border' in alltags):
@@ -467,7 +466,7 @@ class SBBPredict:
                 margin = int(0.1 * self.img_width)
                 width_mid = self.img_width - 2 * margin
                 height_mid = self.img_height - 2 * margin
-                img = img / float(255.0)
+                img = img / 255.0
 
                 img_h = img.shape[0]
                 img_w = img.shape[1]
@@ -587,9 +586,7 @@ class SBBPredict:
             elif self.task == 'enhancement':
                 if self.save:
                     cv2.imwrite(self.save,res)
-            elif self.task == "cnn-rnn-ocr":
-                print(f"Detected text: {res}")
-            elif self.task == "transformer-ocr":
+            elif self.task in ("cnn-rnn-ocr", "transformer-ocr"):
                 print(f"Detected text: {res}")
             else:
                 img_seg_overlayed, only_layout  = self.visualize_model_output(res, self.img_org, self.task)

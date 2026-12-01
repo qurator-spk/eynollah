@@ -297,7 +297,7 @@ def Mean_IOU(y_true, y_pred):
     true_pixels = K.argmax(y_true, axis=-1)
     pred_pixels = K.argmax(y_pred, axis=-1)
     void_labels = K.equal(K.sum(y_true, axis=-1), 0)
-    for i in range(0, nb_classes):  # exclude first label (background) and last label (void)
+    for i in range(1, nb_classes):  # exclude first label (background) and last label (void)
         true_labels = K.equal(true_pixels, i)  # & ~void_labels
         pred_labels = K.equal(pred_pixels, i)  # & ~void_labels
         inter = tf.to_int32(true_labels & pred_labels)
@@ -499,17 +499,17 @@ def connected_components_loss(artificial=0):
         # [B, H, W]
         # tf.unique does not support batch dim, so...
         results = []
-        for c_comb, C_true, C_pred in zip(
+        for c_comb1, C_true1, C_pred1 in zip(
                 tf.unstack(c_comb, num=n_batch),
                 tf.unstack(C_true, num=n_batch),
                 tf.unstack(C_pred, num=n_batch),
         ):
-            prod, _, count = tf.unique_with_counts(tf.reshape(c_comb, (-1,)))
+            prod, _, count = tf.unique_with_counts(tf.reshape(c_comb1, (-1,)))
             # [L]
-            #corr = tf.zeros([C_pred, C_true], tf.int32)
+            #corr = tf.zeros([C_pred1, C_true1], tf.int32)
             #corr[prod // 2**24, prod % 2**24] = count
             corr = tf.scatter_nd(tf.stack([prod // MODULUS, prod % MODULUS], axis=1),
-                                 count, (C_pred, C_true))
+                                 count, (C_pred1, C_true1))
             corr = tf.cast(corr, tf.float32)
             # [Cpred, Ctrue]
             sgv = tf.linalg.svd(corr, compute_uv=False)
