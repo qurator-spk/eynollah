@@ -1769,7 +1769,9 @@ def seg_mask_label(segmap: np.ndarray,
         confs = gaussian_filter(conf, 2.0) #5.0
         threshold = threshold_niblack(confs, window_size=51, k=0.02)
         ##threshold *= 1.2
-        mask = (confs > threshold)
+        #mask = (confs > threshold)
+        #threshold = 0.05
+        mask = apply_hysteresis_threshold(confs, threshold, 0.25)
         # plt.imshow(np.stack([conf, 0.2*mask, 0.2*mask], axis=2))
         if not mask.any():
             return
@@ -1915,3 +1917,17 @@ def threshold_niblack(image, window_size=15, k=0.1):
 def threshold_otsu(image):
     """implement skimage.filter.threshold_otsu via OpenCV (faster)"""
     return cv2.threshold(image, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[0]
+
+def apply_hysteresis_threshold(image, low, high):
+    """implement skimage.filters.apply_hysteresis_threshold via OpenCV (faster)"""
+    low = np.clip(low, a_min=None, a_max=high)  # ensure low always below high
+    mask_low = image > low
+    mask_high = image > high
+    # Connected components of mask_low
+    num_labels, labels_low, label_stats, _ = cv2.connectedComponentsWithStats(
+        mask_low.astype(np.uint8), connectivity=4)
+    # Check which connected components contain pixels from mask_high
+    sums = np.bincount(labels_low.ravel(), weights=mask_high.ravel(), minlength=num_labels)
+    connected_to_high = sums > 0
+    thresholded = connected_to_high[labels_low]
+    return thresholded
