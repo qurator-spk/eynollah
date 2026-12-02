@@ -432,7 +432,8 @@ class Eynollah_ocr(Eynollah):
                 if extracted_confs_merged[line_idx] < self.min_conf_value_of_textline_text:
                     line.remove(line_textequiv)
                 else:
-                    line_textequiv.set('conf', str(round(extracted_confs_merged[line_idx], 2)))
+                    line_textequiv.set('conf', str(
+                        min(1.0, max(0.0, round(extracted_confs_merged[line_idx], 2)))))
                     line_teunicode.text = extracted_texts_merged[line_idx]
                 
         ET.register_namespace("",page_ns)
