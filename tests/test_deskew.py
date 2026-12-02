@@ -23,7 +23,7 @@ def test_deskew_rotated_rows():
     assert np.isclose(angle, -1.5, atol=0.02)
 
 def test_deskew_rotated_cols():
-    img = np.zeros((800, 640))
+    img = np.zeros((800, 640), dtype=float)
     for i in range(4):
         for j in range(30):
             y = j * 20 + 3 * i
