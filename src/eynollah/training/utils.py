@@ -15,6 +15,7 @@ from PIL import Image, ImageFile, ImageEnhance
 
 from ..utils.rotate import rotate_image, rotate_image_90
 from ..utils.resize import resize_image
+from ..utils.utils_ocr import preprocess_and_resize_image_for_ocrcnn_model
 
 ImageFile.LOAD_TRUNCATED_IMAGES = True
 
@@ -25,25 +26,6 @@ def vectorize_label(label, char_to_num, padding_token, max_len):
     pad_amount = max_len - length
     label = tf.pad(label, paddings=[[0, pad_amount]], constant_values=padding_token)
     return label
-
-def scale_padd_image_for_ocr(img, height, width):
-    ratio = height /float(img.shape[0])
-
-    w_ratio = int(ratio * img.shape[1])
-
-    if w_ratio<=width:
-        width_new = w_ratio
-    else:
-        width_new = width
-
-    if width_new <= 0:
-        width_new = width
-
-    img_res= resize_image (img, height, width_new)
-    img_fin = np.ones((height, width, 3))*255
-
-    img_fin[:,:width_new,:] = img_res[:,:,:]
-    return img_fin
 
 # TODO: document where this is from
 def add_salt_and_pepper_noise(img, salt_prob, pepper_prob):
@@ -1091,7 +1073,8 @@ def preprocess_img_ocr(
         **kwargs
 ):
     def scale_image(img):
-        return scale_padd_image_for_ocr(img, input_height, input_width).astype(np.float32) / 255.
+        return preprocess_and_resize_image_for_ocrcnn_model(
+            img, input_height, input_width)
     #lab = vectorize_label(lab, char_to_num, padding_token, max_len)
     # now padded at Dataset.padded_batch
     if task == 'cnn-rnn-ocr':
