@@ -60,7 +60,7 @@ class SaveWeightsAfterSteps(ModelCheckpoint):
                 **kwargs)
         else:
             super().__init__(
-                os.path.join(save_path, "model_{epoch:02d}"),
+                os.path.join(save_path, "model_{epoch:03d}"),
                 save_freq="epoch",
                 verbose=1,
                 **kwargs)
@@ -785,11 +785,8 @@ def run(_config,
                 model.load_weights(dir_of_start_model).assert_existing_objects_matched().expect_partial()
                 _log.info("reloaded weights from %s", dir_of_start_model)
 
-        model.compile(loss='categorical_cross_entropy',
-                      optimizer=Adam(learning_rate=0.001), # rs: why not learning_rate?
-                      metrics=['accuracy', F1Score(average='macro', name='f1')])
-
         list_classes = list(classification_classes_name.values())
+        num_classes = len(list_classes)
         data_args = dict(label_mode="categorical",
                          class_names=list_classes,
                          batch_size=n_batch,
@@ -802,10 +799,28 @@ def run(_config,
                                            monitor='val_f1',
                                            #save_best_only=True, # we need all for ensembling
                                            mode='max')]
+        if weighted_loss:
+            def count_classes(state, element):
+                _, labels = element # [B, C]
+                return state + tf.reduce_sum(labels, axis=0)
+            counts = trainXY.reduce(tf.zeros(num_classes, dtype=tf.float32),
+                                    count_classes).numpy()
+            total = counts.sum()
+            weights = {i: total / (counts[i] * num_classes) for i in range(num_classes)}
+            _log.info("using class weights: %s", str(
+                {list_classes[i]: weights[i] for i in range(num_classes)}))
+            loss = weighted_categorical_cross_entropy(np.array(list(weights.values())))
+        else:
+            weights = None
+            loss = get_metric('categorical_cross_entropy')
 
-        history = model.fit(trainXY,
-                            #class_weight=weights)
-                            validation_data=testXY,
+        model.compile(loss=loss,
+                      optimizer=Adam(learning_rate=learning_rate),
+                      metrics=['accuracy', F1Score(average='macro', name='f1')])
+
+        history = model.fit(trainXY.prefetch(tf.data.AUTOTUNE),
+                            class_weight=weights,
+                            validation_data=testXY.prefetch(tf.data.AUTOTUNE),
                             verbose=1,
                             epochs=n_epochs,
                             callbacks=callbacks,
