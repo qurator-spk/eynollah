@@ -128,6 +128,10 @@ class EynollahModelZoo:
                 ret['deskewing'] = None
                 continue
 
+            if model_category in self._loaded:
+                self.logger.warning("already loaded %s model, ignoring", model_category)
+                continue
+
             model = Predictor(self.logger, self)
             model.load_model(model_category, **load_kwargs)
 
