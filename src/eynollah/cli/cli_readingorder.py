@@ -40,8 +40,15 @@ import click
     help="overwrite (instead of skipping) if output xml exists",
     is_flag=True,
 )
+@click.option(
+    "--min_area",
+    "-min",
+    help="minimum area of regions (relative to page) considered for reading order detection; zero (default) means all",
+    type=click.FloatRange(min=0., max=1.),
+    default=0.,
+)
 @click.pass_context
-def readingorder_cli(ctx, model_based, input, dir_in, dir_imgs, out, overwrite):
+def readingorder_cli(ctx, model_based, input, dir_in, dir_imgs, out, overwrite, min_area):
     """
     Generate ReadingOrder for existing segmentation from ML model or from heuristic rules
     """
@@ -50,7 +57,8 @@ def readingorder_cli(ctx, model_based, input, dir_in, dir_imgs, out, overwrite):
     assert bool(model_based) or bool(dir_imgs), "For heuristic reading order, -dim must be provided, too."
     orderer = Reorder(model_zoo=ctx.obj.model_zoo,
                       device=ctx.obj.device,
-                      model_based=model_based)
+                      model_based=model_based,
+                      min_area=min_area)
     orderer.run(overwrite=overwrite,
                 xml_filename=input,
                 dir_in=dir_in,

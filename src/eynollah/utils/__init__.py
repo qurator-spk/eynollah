@@ -202,16 +202,23 @@ def return_multicol_separators_x_start_end(
             y_max)
 
 def box2rect(box: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
+    """convert an OpenCV boundingRect (x, y, w, h) to an image array bbox (ymin, ymax, xmin, xmax)"""
     return (box[1], box[1] + box[3],
             box[0], box[0] + box[2])
 
 def box2slice(box: tuple[int, int, int, int]) -> tuple[slice, slice]:
+    """convert an OpenCV boundingRect (x, y, w, h) to an image array slice tuple"""
     return (slice(box[1], box[1] + box[3]),
             slice(box[0], box[0] + box[2]))
 
 def crop_image_inside_box(box, img_org_copy):
+    """crop an image array by an OpenCV boundingRect (x, y, w, h)"""
     image_box = img_org_copy[box2slice(box)]
     return image_box, box2rect(box)
+
+def clip_contour_inside_box(box, cont):
+    """clip an OpenCV contour by an OpenCV boundingRect (x, y, w, h)"""
+    return np.minimum([box[2:]], cont - [box[:2]])
 
 def otsu_copy_binary(img):
     img_r = np.zeros((img.shape[0], img.shape[1], 3))

@@ -65,6 +65,7 @@ from .utils import (
     is_image_filename,
     isNaN,
     crop_image_inside_box,
+    clip_contour_inside_box,
     box2slice,
     find_num_col,
     merge_drop_capitals,
@@ -1223,7 +1224,6 @@ class Eynollah:
         img_poly = np.zeros_like(text_regions_p)
         img_poly[text_regions_p == label_text] = label_text
         img_poly[text_regions_p == label_head] = label_head
-        img_poly[text_regions_p == 3] = label_imgs # rs: ??
         img_poly[text_regions_p == label_imgs] = label_imgs_ro
         img_poly[text_regions_p == label_marg] = label_marg_ro
         img_poly[text_regions_p == label_seps] = label_seps_ro
@@ -1717,8 +1717,7 @@ class Eynollah:
         # FIXME: post-hoc cropping (remove when models support it, and replace image['img_res'] with image_page)
         page_box = cv2.boundingRect(page.contour)
         seplines_conf = get_region_confidences(seplines_cont, regions_confidence)
-        seplines = [Region(np.minimum([page_box[2:]],
-                                      cont - [page_box[:2]]),
+        seplines = [Region(clip_contour_inside_box(page_box, cont),
                            conf=conf)
                     for cont, conf in zip(seplines_cont, seplines_conf)]
         page_box = box2slice(page_box)
