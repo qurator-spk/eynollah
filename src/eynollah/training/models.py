@@ -699,7 +699,7 @@ def cnn_rnn_ocr_model(input_height=None, input_width=None, n_classes=None, max_l
     
     return Model((inputs, labels), out)
 
-def cnn_rnn_ocr_model4inference(model, model_path):
+def cnn_rnn_ocr_model4inference(model, model_path, bare=False):
     """convert trained cnn-rnn-ocr model to inference model post-hoc"""
     try:
         model.get_layer(name='ctc_loss')
@@ -707,17 +707,22 @@ def cnn_rnn_ocr_model4inference(model, model_path):
         # likely already converted
         return model
     else:
-        inputs = model.get_layer(name='image').input
-        output = model.get_layer(name='dense2').output
-        inputs_bin = Input(inputs.shape[1:], name='image_bin')
-        output_bin = Model(inputs, output)(inputs_bin)
-        output = 0.5 * (output + output_bin)
-        output, prob = CTCDecoder()(output)
         with open(model_path / "characters_org.txt", "r") as voc_file:
             voc = json.load(voc_file)
         char2num = StringLookup(vocabulary=voc)
         voc = char2num.get_vocabulary()
         num2char = StringLookup(vocabulary=voc, invert=True)
+
+        inputs = model.get_layer(name='image').input
+        output = model.get_layer(name='dense2').output
+        if bare:
+            # old inference model (without CTC and vocab, without binarized input)
+            return Model(inputs, output), num2char
+        # new inference model (all-in-one)
+        inputs_bin = Input(inputs.shape[1:], name='image_bin')
+        output_bin = Model(inputs, output)(inputs_bin)
+        output = 0.5 * (output + output_bin)
+        output, prob = CTCDecoder()(output)
         output = num2char(output)
         inputs = (inputs, inputs_bin)
         outputs = (output, prob)
