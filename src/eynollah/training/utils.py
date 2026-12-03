@@ -14,6 +14,7 @@ import tensorflow as tf
 from PIL import Image, ImageFile, ImageEnhance
 
 from ..utils.rotate import rotate_image, rotate_image_90
+from ..utils.resize import resize_image
 
 ImageFile.LOAD_TRUNCATED_IMAGES = True
 
@@ -493,28 +494,6 @@ def rotation_not_90_func(img, label, theta):
 def rotation_not_90_func_single_image(img, theta):
     rotated = rotate_image(img, theta)
     return rotate_max_area_single_image(img, rotated, theta)
-
-
-def color_images(seg, n_classes):
-    ann_u = range(n_classes)
-    if len(np.shape(seg)) == 3:
-        seg = seg[:, :, 0]
-
-    seg_img = np.zeros((np.shape(seg)[0], np.shape(seg)[1], 3)).astype(float)
-    colors = sns.color_palette("hls", n_classes)
-
-    for c in ann_u:
-        c = int(c)
-        segl = (seg == c)
-        seg_img[:, :, 0] += segl * (colors[c][0])
-        seg_img[:, :, 1] += segl * (colors[c][1])
-        seg_img[:, :, 2] += segl * (colors[c][2])
-    return seg_img
-
-
-# TODO: use resize_image from utils
-def resize_image(seg_in, input_height, input_width):
-    return cv2.resize(seg_in, (input_width, input_height), interpolation=cv2.INTER_NEAREST)
 
 
 def get_one_hot(seg, input_height, input_width, n_classes):

@@ -8,7 +8,9 @@ from shapely import geometry
 from pathlib import Path
 from PIL import ImageFont
 from ocrd_utils import bbox_from_points
+
 from eynollah.utils.font import get_font
+from eynollah.utils.resize import resize_image
 
 KERNEL = np.ones((5, 5), np.uint8)
 NS = { 'pc': 'http://schema.primaresearch.org/PAGE/gts/pagecontent/2019-07-15'
@@ -1864,9 +1866,6 @@ def read_xml(xml_file):
 #     h = int(h*scale_h)
 #     
 #     return [x,y,w,h,int(color), int(corr_order_index)+1]
-
-def resize_image(seg_in,input_height,input_width):
-    return cv2.resize(seg_in,(input_width,input_height),interpolation=cv2.INTER_NEAREST)
 
 def make_image_from_bb(width_l, height_l, bb_all):
     bb_all =np.array(bb_all)
