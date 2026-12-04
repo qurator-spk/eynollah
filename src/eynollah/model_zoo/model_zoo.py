@@ -17,7 +17,7 @@ from .types import AnyModel, T
 MODEL_VRAM_LIMITS = {
     "binarization": 868, # due to bs 5
     "enhancement": 980, # due to bs 3
-    "col_classifier": 210,
+    "col_classifier": 512,
     "page": 618,
     "deskewing": 350,
     "textline": 1880, # 954 for bs 1
@@ -504,5 +504,6 @@ class EynollahModelZoo:
         """
         if hasattr(self, '_loaded') and self._loaded:
             for needle in list(self._loaded.keys()):
-                if isinstance(self._loaded[needle], Predictor):
-                    self._loaded[needle].shutdown()
+                model = self._loaded.pop(needle)
+                if isinstance(model, Predictor):
+                    model.shutdown()
