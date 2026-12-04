@@ -107,3 +107,4 @@ jobs:
       if: ${{ failure() }}
       with:
         limit-access-to-users: kba,bertsky
+        wait-timeout-minutes: 30
