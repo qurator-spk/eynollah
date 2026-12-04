@@ -10,6 +10,10 @@ Versioned according to [Semantic Versioning](http://semver.org/).
 
 ## Unreleased
 
+Fixed:
+    - 💪 OCR: ensure validity of `@conf` value range, #234
+    - 💪 OCR: fix non-nmtc mode (copy crop images before filling masks), #234
+
 ## [0.10.1] - 2026-11-13
 
 Changed:
