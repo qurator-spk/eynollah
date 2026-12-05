@@ -9,10 +9,13 @@ import numpy as np
 import seaborn as sns
 from scipy.ndimage.interpolation import map_coordinates
 from scipy.ndimage.filters import gaussian_filter
-import imutils
 import tensorflow as tf
 
 from PIL import Image, ImageFile, ImageEnhance
+
+from ..utils.rotate import rotate_image, rotate_image_90
+from ..utils.resize import resize_image
+from ..utils.utils_ocr import preprocess_and_resize_image_for_ocrcnn_model
 
 ImageFile.LOAD_TRUNCATED_IMAGES = True
 
@@ -23,25 +26,6 @@ def vectorize_label(label, char_to_num, padding_token, max_len):
     pad_amount = max_len - length
     label = tf.pad(label, paddings=[[0, pad_amount]], constant_values=padding_token)
     return label
-
-def scale_padd_image_for_ocr(img, height, width):
-    ratio = height /float(img.shape[0])
-
-    w_ratio = int(ratio * img.shape[1])
-
-    if w_ratio<=width:
-        width_new = w_ratio
-    else:
-        width_new = width
-
-    if width_new <= 0:
-        width_new = width
-
-    img_res= resize_image (img, height, width_new)
-    img_fin = np.ones((height, width, 3))*255
-
-    img_fin[:,:width_new,:] = img_res[:,:,:]
-    return img_fin
 
 # TODO: document where this is from
 def add_salt_and_pepper_noise(img, salt_prob, pepper_prob):
@@ -89,8 +73,7 @@ def return_image_with_strapped_white_noises(img):
     p = 0.3
     num_windows = np.random.binomial(n, p, 1)[0]
     
-    if num_windows<1:
-        num_windows = 1
+    num_windows = max(num_windows, 1)
         
     loc_of_windows = np.random.uniform(0,img_width,num_windows).astype(np.int64)
     width_windows = np.random.uniform(10,50,num_windows).astype(np.int64)
@@ -424,15 +407,6 @@ def elastic_transform(image, alpha, sigma, seedj, random_state=None):
     return distorted_image.reshape(image.shape)
 
 
-# TODO: Use one of the utils/rotate.py functions for this
-def rotation_90(img):
-    img_rot = np.zeros((img.shape[1], img.shape[0], img.shape[2]))
-    img_rot[:, :, 0] = img[:, :, 0].T
-    img_rot[:, :, 1] = img[:, :, 1].T
-    img_rot[:, :, 2] = img[:, :, 2].T
-    return img_rot
-
-
 # TODO: document where this is from
 # TODO: Use one of the utils/rotate.py functions for this
 def rotatedRectWithMaxArea(w, h, angle):
@@ -493,37 +467,15 @@ def rotate_max_area_single_image(image, rotated, angle):
 
 # TODO: Use one of the utils/rotate.py functions for this
 def rotation_not_90_func(img, label, theta):
-    rotated = imutils.rotate(img, theta)
-    rotated_label = imutils.rotate(label, theta)
+    rotated = rotate_image(img, theta)
+    rotated_label = rotate_image(label, theta)
     return rotate_max_area(img, rotated, rotated_label, theta)
 
 
 # TODO: Use one of the utils/rotate.py functions for this
 def rotation_not_90_func_single_image(img, theta):
-    rotated = imutils.rotate(img, theta)
+    rotated = rotate_image(img, theta)
     return rotate_max_area_single_image(img, rotated, theta)
-
-
-def color_images(seg, n_classes):
-    ann_u = range(n_classes)
-    if len(np.shape(seg)) == 3:
-        seg = seg[:, :, 0]
-
-    seg_img = np.zeros((np.shape(seg)[0], np.shape(seg)[1], 3)).astype(float)
-    colors = sns.color_palette("hls", n_classes)
-
-    for c in ann_u:
-        c = int(c)
-        segl = (seg == c)
-        seg_img[:, :, 0] += segl * (colors[c][0])
-        seg_img[:, :, 1] += segl * (colors[c][1])
-        seg_img[:, :, 2] += segl * (colors[c][2])
-    return seg_img
-
-
-# TODO: use resize_image from utils
-def resize_image(seg_in, input_height, input_width):
-    return cv2.resize(seg_in, (input_width, input_height), interpolation=cv2.INTER_NEAREST)
 
 
 def get_one_hot(seg, input_height, input_width, n_classes):
@@ -919,8 +871,8 @@ def preprocess_img(img,
                                input_width)
         if augmentation:
             if rotation:
-                yield from get_patches(rotation_90(img),
-                                       rotation_90(lab),
+                yield from get_patches(rotate_image_90(img),
+                                       rotate_image_90(lab),
                                        input_height,
                                        input_width)
             if rotation_not_90:
@@ -1121,7 +1073,8 @@ def preprocess_img_ocr(
         **kwargs
 ):
     def scale_image(img):
-        return scale_padd_image_for_ocr(img, input_height, input_width).astype(np.float32) / 255.
+        return preprocess_and_resize_image_for_ocrcnn_model(
+            img, input_height, input_width)
     #lab = vectorize_label(lab, char_to_num, padding_token, max_len)
     # now padded at Dataset.padded_batch
     if task == 'cnn-rnn-ocr':

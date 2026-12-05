@@ -128,6 +128,10 @@ class EynollahModelZoo:
                 ret['deskewing'] = None
                 continue
 
+            if model_category in self._loaded:
+                self.logger.warning("already loaded %s model, ignoring", model_category)
+                continue
+
             model = Predictor(self.logger, self)
             model.load_model(model_category, **load_kwargs)
 
@@ -203,10 +207,10 @@ class EynollahModelZoo:
                 # dynamic growth never frees memory (to avoid fragmentation),
                 # so the VRAM requirements end up much larger than feasible
                 # (for small GPUs); so try hard (calibrated) limits instead:
-                tf.config.set_logical_device_configuration(
-                    device,
-                    [tf.config.LogicalDeviceConfiguration(
-                        memory_limit=MODEL_VRAM_LIMITS[model_category])])
+                if model_category in MODEL_VRAM_LIMITS:
+                    tf.config.set_logical_device_configuration(device, [
+                        tf.config.LogicalDeviceConfiguration(
+                            memory_limit=MODEL_VRAM_LIMITS[model_category])])
                 vendor_name = (
                     tf.config.experimental.get_device_details(device)
                     .get('device_name', 'unknown'))
@@ -344,10 +348,9 @@ class EynollahModelZoo:
         if 'CUDAExecutionProvider' in providers:
             providers.remove('CUDAExecutionProvider')
             if gpu >= 0:
-                providers = [('CUDAExecutionProvider', {
+                configuration = {
                     'device_id': gpu,
                     # 'arena_extend_strategy': 'kNextPowerOfTwo',
-                    'gpu_mem_limit': MODEL_VRAM_LIMITS[model_category] * 1024 * 1024,
                     # 'cudnn_conv_algo_search': 'EXHAUSTIVE',
                     #'cudnn_conv_use_max_workspace': 0,
                     # 'do_copy_in_default_stream': True,
@@ -360,13 +363,16 @@ class EynollahModelZoo:
                     # use_ep_level_unified_stream
                     # enable_skip_layer_norm_strict_mode
                     # ...
-                })] + providers
+                }
+                if model_category in MODEL_VRAM_LIMITS:
+                    configuration['gpu_mem_limit'] = \
+                        MODEL_VRAM_LIMITS[model_category] * 1024 * 1024
+                providers = [('CUDAExecutionProvider', configuration)] + providers
         if 'TensorrtExecutionProvider' in providers:
             providers.remove('TensorrtExecutionProvider')
             if gpu >= 0:
-                providers = [('TensorrtExecutionProvider', {
+                configuration = {
                     'device_id': gpu,
-                    'trt_max_workspace_size': MODEL_VRAM_LIMITS[model_category] * 1024 * 1024,
                     # 'trt_fp16_enable': True,
                     # trt_bf16_enable
                     'trt_engine_cache_enable': True,
@@ -390,7 +396,11 @@ class EynollahModelZoo:
                     # trt_dla_enable
                     # trt_min_subgraph_size
                     # trt_ep_context_embed_mode
-                })] + providers
+                }
+                if model_category in MODEL_VRAM_LIMITS:
+                    configuration['trt_max_workspace_size'] = \
+                        MODEL_VRAM_LIMITS[model_category] * 1024 * 1024,
+                providers = [('TensorrtExecutionProvider', configuration)] + providers
         provider0 = providers[0]
         if isinstance(provider0, tuple):
             provider0 = provider0[0]

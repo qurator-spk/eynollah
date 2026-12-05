@@ -1,3 +1,4 @@
+from __future__ import annotations
 import os
 import sys
 import io
@@ -59,7 +60,7 @@ class SaveWeightsAfterSteps(ModelCheckpoint):
                 **kwargs)
         else:
             super().__init__(
-                os.path.join(save_path, "model_{epoch:02d}"),
+                os.path.join(save_path, "model_{epoch:03d}"),
                 save_freq="epoch",
                 verbose=1,
                 **kwargs)
@@ -233,16 +234,36 @@ def get_dirs_or_files(input_data):
     image_input, labels_input = os.path.join(input_data, 'images/'), os.path.join(input_data, 'labels/')
     if os.path.isdir(input_data):
         # Check if training dir exists
-        assert os.path.isdir(image_input), "{} is not a directory".format(image_input)
-        assert os.path.isdir(labels_input), "{} is not a directory".format(labels_input)
+        assert os.path.isdir(image_input), f"{image_input} is not a directory"
+        assert os.path.isdir(labels_input), f"{labels_input} is not a directory"
     return image_input, labels_input
 
 def download_file(url, path):
-    with open(path, 'wb') as f:
-        with requests.get(url, stream=True) as r:
-            r.raise_for_status()
-            for data in r.iter_content(chunk_size=4096):
-                f.write(data)
+    with open(path, 'wb') as f, requests.get(url, stream=True) as r:
+        r.raise_for_status()
+        f.writelines(r.iter_content(chunk_size=4096))
+
+def _to_cv2float(img):
+    # rgb→bgr and uint8→float, as expected by Eynollah models
+    return tf.cast(tf.reverse(img, [-1]), tf.float32) / 255
+
+def _to_intrgb(img):
+    # bgr→rgb and float→uint8 for plotting
+    return tf.reverse(tf.cast(img * 255, tf.uint8), [-1])
+
+def _to_categorical(seg):
+    seg = tf.cast(seg * 255, tf.int8)
+    # gt_gen_utils/pagexml2label uses peculiar pseudo-RGB/index colors
+    #seg = tf.image.rgb_to_grayscale(seg)
+    seg = tf.gather(seg, [0], axis=-1)
+    seg = tf.squeeze(seg, axis=-1)
+    return one_hot(seg, n_classes)
+
+def _apply_pos(fun, pos):
+    def newfun(*args):
+        res = fun(args[pos])
+        return args[:pos] + (res,) + args[pos + 1:]
+    return newfun
 
 ex = Experiment(save_git_info=False)
 
@@ -271,9 +292,10 @@ def config_params():
     input_width = 224 * 1  # Width of model's input in pixels.
     weight_decay = 1e-6  # Weight decay of l2 regularization of model layers.
     learning_rate = 1e-4  # Set the learning rate.
+    if task in ["segmentation", "binarization", "classification"]:
+        weighted_loss = False  # Use weighted categorical cross entropy as loss function. When set to true, "is_loss_soft_dice" must be false.
     if task in ["segmentation", "binarization"]:
         is_loss_soft_dice = False  # Use soft dice as loss function. When set to true, "weighted_loss" must be false.
-        weighted_loss = False  # Use weighted categorical cross entropy as loss function. When set to true, "is_loss_soft_dice" must be false.
         add_ncc_loss = 0 # Add regression loss for number of connected components. When non-zero, use this as weight for the nCC term.
     elif task == "classification":
         f1_threshold_classification = None # This threshold is used to consider models with an evaluation f1 scores bigger than it. The selected model weights undergo a weights ensembling. And average ensembled model will be written to output.
@@ -403,7 +425,7 @@ def run(_config,
         f1_threshold_classification=None,
         classification_classes_name=None,
         ## if task=cnn-rnn-ocr
-        characters_txt_file: Optional[str]=None,
+        characters_txt_file: str | None = None,
         color_padding_rotation=False,
         theta_padd=None,
         bin_deg=False,
@@ -532,16 +554,15 @@ def run(_config,
 
             # writing patches into a sub-folder in order to be flowed from directory.
             def gen(dir_img, dir_lab, dir_flow_imgs, dir_flow_labs, augmentation=True):
-                indexer = 0
-                for img, lab in tqdm(preprocess_imgs(_config,
-                                                     dir_img,
-                                                     dir_lab,
-                                                     augmentation=augmentation),
-                                     desc="data_is_provided"):
+                for indexer, (img, lab) in enumerate(tqdm(
+                        preprocess_imgs(_config,
+                                        dir_img,
+                                        dir_lab,
+                                        augmentation=augmentation),
+                        desc="data_is_provided")):
                     fname = 'img_%d.png' % indexer
                     cv2.imwrite(os.path.join(dir_flow_imgs, fname), img)
                     cv2.imwrite(os.path.join(dir_flow_labs, fname), lab)
-                    indexer += 1
             gen(*get_dirs_or_files(dir_train),
                 dir_flow_train_imgs,
                 dir_flow_train_labels)
@@ -550,19 +571,6 @@ def run(_config,
                 dir_flow_eval_labels,
                 augmentation=False)
 
-        def _to_cv2float(img):
-            # rgb→bgr and uint8→float, as expected by Eynollah models
-            return tf.cast(tf.reverse(img, [-1]), tf.float32) / 255
-        def _to_intrgb(img):
-            # bgr→rgb and float→uint8 for plotting
-            return tf.reverse(tf.cast(img * 255, tf.uint8), [-1])
-        def _to_categorical(seg):
-            seg = tf.cast(seg * 255, tf.int8)
-            # gt_gen_utils/pagexml2label uses peculiar pseudo-RGB/index colors
-            #seg = tf.image.rgb_to_grayscale(seg)
-            seg = tf.gather(seg, [0], axis=-1)
-            seg = tf.squeeze(seg, axis=-1)
-            return one_hot(seg, n_classes)
         def get_dataset(dir_imgs, dir_labs, shuffle=None):
             gen_kwargs = dict(labels=None,
                               label_mode=None,
@@ -787,27 +795,44 @@ def run(_config,
                 model.load_weights(dir_of_start_model).assert_existing_objects_matched().expect_partial()
                 _log.info("reloaded weights from %s", dir_of_start_model)
 
-        model.compile(loss='categorical_cross_entropy',
-                      optimizer=Adam(learning_rate=0.001), # rs: why not learning_rate?
-                      metrics=['accuracy', F1Score(average='macro', name='f1')])
-
         list_classes = list(classification_classes_name.values())
+        num_classes = len(list_classes)
         data_args = dict(label_mode="categorical",
                          class_names=list_classes,
                          batch_size=n_batch,
                          image_size=(input_height, input_width),
                          interpolation="nearest")
         trainXY = image_dataset_from_directory(dir_train, shuffle=True, **data_args)
-        testXY = image_dataset_from_directory(dir_eval, shuffle=False, **data_args)
+        validXY = image_dataset_from_directory(dir_eval, shuffle=False, **data_args)
+        trainXY = trainXY.map(_apply_pos(_to_cv2float, 0), num_parallel_calls=tf.data.AUTOTUNE)
+        validXY = validXY.map(_apply_pos(_to_cv2float, 0), num_parallel_calls=tf.data.AUTOTUNE)
         callbacks = [TensorBoard(os.path.join(dir_output, 'logs'), write_graph=False),
                      SaveWeightsAfterSteps(0, dir_output, _config,
                                            monitor='val_f1',
                                            #save_best_only=True, # we need all for ensembling
                                            mode='max')]
+        if weighted_loss:
+            def count_classes(state, element):
+                _, labels = element # [B, C]
+                return state + tf.reduce_sum(labels, axis=0)
+            counts = trainXY.reduce(tf.zeros(num_classes, dtype=tf.float32),
+                                    count_classes).numpy()
+            total = counts.sum()
+            weights = {i: total / (counts[i] * num_classes) for i in range(num_classes)}
+            _log.info("using class weights: %s", str(
+                {list_classes[i]: weights[i] for i in range(num_classes)}))
+            loss = weighted_categorical_cross_entropy(np.array(list(weights.values())))
+        else:
+            weights = None
+            loss = get_metric('categorical_crossentropy')
 
-        history = model.fit(trainXY,
-                            #class_weight=weights)
-                            validation_data=testXY,
+        model.compile(loss=loss,
+                      optimizer=Adam(learning_rate=learning_rate),
+                      metrics=['accuracy', F1Score(average='macro', name='f1')])
+
+        history = model.fit(trainXY.prefetch(tf.data.AUTOTUNE),
+                            class_weight=weights,
+                            validation_data=validXY.prefetch(tf.data.AUTOTUNE),
                             verbose=1,
                             epochs=n_epochs,
                             callbacks=callbacks,
@@ -815,9 +840,10 @@ def run(_config,
 
         usable_checkpoints = np.flatnonzero(np.array(history.history['val_f1']) >
                                             f1_threshold_classification)
+
         if len(usable_checkpoints) >= 1:
             _log.info("averaging over usable checkpoints: %s", str(usable_checkpoints))
-            usable_checkpoints = [os.path.join(dir_output, 'model_{epoch:02d}'.format(epoch=epoch + 1))
+            usable_checkpoints = [os.path.join(dir_output, f'model_{epoch + 1:03d}')
                                   for epoch in usable_checkpoints]
             ens_path = os.path.join(dir_output, 'model_ens_avg')
             run_ensembling(usable_checkpoints, ens_path, framework='tensorflow')

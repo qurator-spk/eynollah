@@ -2,7 +2,6 @@ ocrd-fork-sacred >= 0.8.7.post1
 seaborn
 numpy
 tqdm
-imutils
 scipy
 tensorflow-addons # for connected_components, depublished and only compatible with tensorflow < 2.16
 tensorflow < 2.16 # for tensorflow-addons, so only needed in training

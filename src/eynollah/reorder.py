@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging 
 import os
 import time
+from functools import partial
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -27,7 +28,13 @@ from .model_zoo import EynollahModelZoo
 from .utils.resize import resize_image
 from .utils.rotate import rotate_image
 from .utils.contour import rotate_contours
-from .utils import Region, contours, is_xml_filename
+from .utils import (
+    Region,
+    box2slice,
+    clip_contour_inside_box,
+    contours,
+    is_xml_filename,
+)
 
 
 class Reorder(Eynollah):
@@ -44,6 +51,7 @@ class Reorder(Eynollah):
             input_binary: bool = False,
             num_col_upper: int = 0,
             num_col_lower: int = 0,
+            min_area: float = 0.,
     ):
         self.logger = logger or logging.getLogger('eynollah.reorder')
         self.model_based = model_based
@@ -53,6 +61,7 @@ class Reorder(Eynollah):
         self.input_binary = input_binary
         self.num_col_upper = num_col_upper
         self.num_col_lower = num_col_lower
+        self.min_area = min_area
         self.model_zoo = model_zoo
         self.setup_models(device=device)
 
@@ -237,7 +246,7 @@ class Reorder(Eynollah):
 
         file_name = Path(xml_filename).stem
         (tree_xml, root_xml,
-         _, # FIXME: crop img_poly and contours (bb_coord_printspace)
+         page_box,
          para_ids, head_ids, drop_ids, marg_ids, tabs_ids, imgs_ids,
          para_cont, head_cont, drop_cont, marg_cont, tabs_cont, imgs_cont,
          _, # FIXME: do not ignore existing RO (tot_region_ref)
@@ -245,12 +254,43 @@ class Reorder(Eynollah):
          _, # FIXME: do not ignore existing RO (index_tot_regions)
          region_labels) = self.read_xml(xml_filename)
 
-        all_text_ids = np.array(para_ids + head_ids + drop_ids + marg_ids + tabs_ids + imgs_ids)
+        if page_box is not None:
+             # crop array and contours (from Border or PrintSpace)
+            region_labels = region_labels[box2slice(page_box)]
+            clip = partial(clip_contour_inside_box, page_box)
+            for conts in (para_cont,
+                          head_cont,
+                          drop_cont,
+                          marg_cont,
+                          tabs_cont,
+                          imgs_cont):
+                conts[:] = map(clip, conts)
+
+        if self.min_area:
+            def enough(cont):
+                return cv2.contourArea(cont) > self.min_area * region_labels.size
+            # cont[:] = filter(enough, cont)
+            for conts, ids in ((para_cont, para_ids),
+                               (head_cont, head_ids),
+                               (drop_cont, drop_ids),
+                               (marg_cont, marg_ids),
+                               (tabs_cont, tabs_ids),
+                               (imgs_cont, imgs_ids)):
+                pairs = [pair for pair in zip(conts, ids)
+                         if enough(pair[0])]
+                conts[:], ids[:] = zip(*pairs) if pairs else ((), ())
+
+        all_text_ids = np.array(para_ids +
+                                head_ids +
+                                drop_ids +
+                                marg_ids +
+                                tabs_ids +
+                                imgs_ids)
 
         self.logger.debug("ordering %d paragraphs, %d headings and %d drop-capitals",
                           len(para_ids), len(head_ids), len(drop_ids))
         if self.model_based:
-            marg = [Region(cont=cont) for cont in marg_cont]
+            marg = [Region(cont) for cont in marg_cont]
             marg_l, marg_r = self.separate_marginals_and_order(
                 marg, width // 2)
             order_text = self.run_order_of_regions_with_model(
@@ -294,12 +334,15 @@ class Reorder(Eynollah):
                 # (order rules have similar expectations)
                 region_labels = resize_image(region_labels, *image['img_res'].shape[:2])
                 scale_factor = np.array([[image['scale_x'], image['scale_y']]])
-                para_cont = [(cont * scale_factor).astype(int) for cont in para_cont]
-                head_cont = [(cont * scale_factor).astype(int) for cont in head_cont]
-                drop_cont = [(cont * scale_factor).astype(int) for cont in drop_cont]
-                marg_cont = [(cont * scale_factor).astype(int) for cont in marg_cont]
-                tabs_cont = [(cont * scale_factor).astype(int) for cont in tabs_cont]
-                imgs_cont = [(cont * scale_factor).astype(int) for cont in imgs_cont]
+                def scale(cont):
+                    return (cont * scale_factor).astype(int)
+                for conts in (para_cont,
+                              head_cont,
+                              drop_cont,
+                              marg_cont,
+                              tabs_cont,
+                              imgs_cont):
+                    conts[:] = map(scale, conts)
 
             # in Eynollah: regions_without_separators
             nonsep_labels = np.copy(region_labels)
