@@ -270,9 +270,10 @@ def config_params():
     input_width = 224 * 1  # Width of model's input in pixels.
     weight_decay = 1e-6  # Weight decay of l2 regularization of model layers.
     learning_rate = 1e-4  # Set the learning rate.
+    if task in ["segmentation", "binarization", "classification"]:
+        weighted_loss = False  # Use weighted categorical cross entropy as loss function. When set to true, "is_loss_soft_dice" must be false.
     if task in ["segmentation", "binarization"]:
         is_loss_soft_dice = False  # Use soft dice as loss function. When set to true, "weighted_loss" must be false.
-        weighted_loss = False  # Use weighted categorical cross entropy as loss function. When set to true, "is_loss_soft_dice" must be false.
         add_ncc_loss = 0 # Add regression loss for number of connected components. When non-zero, use this as weight for the nCC term.
     elif task == "classification":
         f1_threshold_classification = None # This threshold is used to consider models with an evaluation f1 scores bigger than it. The selected model weights undergo a weights ensembling. And average ensembled model will be written to output.
@@ -812,7 +813,7 @@ def run(_config,
             loss = weighted_categorical_cross_entropy(np.array(list(weights.values())))
         else:
             weights = None
-            loss = get_metric('categorical_cross_entropy')
+            loss = get_metric('categorical_crossentropy')
 
         model.compile(loss=loss,
                       optimizer=Adam(learning_rate=learning_rate),
@@ -828,9 +829,10 @@ def run(_config,
 
         usable_checkpoints = np.flatnonzero(np.array(history.history['val_f1']) >
                                             f1_threshold_classification)
+
         if len(usable_checkpoints) >= 1:
             _log.info("averaging over usable checkpoints: %s", str(usable_checkpoints))
-            usable_checkpoints = [os.path.join(dir_output, f'model_{epoch + 1:02d}')
+            usable_checkpoints = [os.path.join(dir_output, f'model_{epoch + 1:03d}')
                                   for epoch in usable_checkpoints]
             ens_path = os.path.join(dir_output, 'model_ens_avg')
             run_ensembling(usable_checkpoints, ens_path, framework='tensorflow')

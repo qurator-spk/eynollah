@@ -20,31 +20,31 @@ from ..patch_encoder import (
     Patches,
 )
     
-def run_ensembling(dir_models, out, framework):
-    ls_models = os.listdir(dir_models)
+def run_ensembling(ls_models, out, framework):
     # model: Optional[VisionEncoderDecoderModel] = None
     # model_name: Optional[str] = None
     if framework=="torch":
         models = []
         sd_models = []
         
-        for model_name in ls_models:
-            model = VisionEncoderDecoderModel.from_pretrained(os.path.join(dir_models, model_name))
+        for model_dir in ls_models:
+            model = VisionEncoderDecoderModel.from_pretrained(model_dir)
             models.append(model)
             sd_models.append(model.state_dict())
         for key in sd_models[0]:
             sd_models[0][key] = sum(sd[key] for sd in sd_models) / len(sd_models)
             
         model.load_state_dict(sd_models[0])
-        os.system("mkdir "+out)
+        os.system("mkdir -p " + out)
         torch.save(model.state_dict(), os.path.join(out, "pytorch_model.bin"))
-        os.system('cp ' + os.path.join(os.path.join(dir_models, model_name), "config.json") + " " + out)
+        if os.path.exists(cfgpath := os.path.join(ls_models[0], "config.json")):
+            os.system('cp ' + cfgpath + " " + out)
         
     else:
         weights=[]
 
-        for model_name in ls_models:
-            model =  load_model(os.path.join(dir_models, model_name), compile=False, custom_objects={'PatchEncoder':PatchEncoder, 'Patches': Patches})
+        for model_dir in ls_models:
+            model =  load_model(model_dir, compile=False, custom_objects={'PatchEncoder':PatchEncoder, 'Patches': Patches})
             weights.append(model.get_weights())
             
         new_weights = list()
@@ -60,15 +60,17 @@ def run_ensembling(dir_models, out, framework):
             
         model.set_weights(new_weights)
         model.save(out)
-        os.system('cp '+os.path.join(os.path.join(dir_models, model_name), "config.json") + " " + out)
-        os.system('cp '+os.path.join(os.path.join(dir_models, model_name), "characters_org.txt") + " " + out)
+        if os.path.exists(cfgpath := os.path.join(ls_models[0], "config.json")):
+            os.system('cp ' + cfgpath + " " + out)
+        if os.path.exists(vocpath := os.path.join(ls_models[0], "characters_org.txt")):
+            os.system('cp ' + vocpath + " " + out)
 
 @click.command()
 @click.option(
     "--in",
     "-i",
     "in_",
-    help="input directory of checkpoint models to be read",
+    help="input directory of checkpoint model to be used (repeatable option)",
     multiple=True,
     required=True,
     type=click.Path(exists=True, file_okay=False),

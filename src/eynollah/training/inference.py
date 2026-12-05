@@ -38,7 +38,7 @@ class SBBPredict(Eynollah):
             device: str = '',
             patches : bool = False,
             min_area : float = 0.,
-            class_names : list[str] = [],
+            class_names : list[str] = [], # ruff: ignore[B006] (safe here)
     ):
         self.logger = logging.getLogger('eynollah.predict')
         self.class_names = class_names
