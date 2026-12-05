@@ -154,7 +154,8 @@ class SBBPredict(Eynollah):
                 if dir_out:
                     dir_out_best = Path(dir_out) / name
                     dir_out_best.mkdir(parents=True, exist_ok=True)
-                    (dir_out_best / filename.name).symlink_to(filename.resolve())
+                    if not (destination := (dir_out_best / filename.name)).exists():
+                        destination.symlink_to(filename.resolve())
 
             elif self.task in ("cnn-rnn-ocr", "transformer-ocr"):
                 print(prefix + f"detected text: {res}")
